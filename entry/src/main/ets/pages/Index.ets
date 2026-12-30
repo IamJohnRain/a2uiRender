@@ -306,24 +306,26 @@ struct Index {
     this.ensureOutputDir(this.outputDir)
     const mainWindow = await window.getLastWindow(context)
     const pixelMap = await mainWindow.snapshot()
-    this.cropToSurfaceSize(pixelMap, surfaceSize)
-    const packer = image.createImagePacker()
-    const options: image.PackingOption = {
-      format: 'image/png',
-      quality: 100
-    }
-    let file: fs.File | null = null
-
     try {
-      const imageBuffer = await packer.packToData(pixelMap, options)
-      file = fs.openSync(outputPath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC)
-      fs.writeSync(file.fd, imageBuffer)
-    } finally {
-      if (file !== null) {
-        fs.closeSync(file)
+      this.cropToSurfaceSize(pixelMap, surfaceSize)
+      const packer = image.createImagePacker()
+      try {
+        const options: image.PackingOption = {
+          format: 'image/png',
+          quality: 100
+        }
+        const imageBuffer: ArrayBuffer = await packer.packToData(pixelMap, options)
+        const file: fs.File = await fs.open(outputPath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC)
+        try {
+          await fs.write(file.fd, imageBuffer)
+        } finally {
+          await fs.close(file)
+        }
+      } finally {
+        await packer.release()
       }
-      pixelMap.release()
-      packer.release()
+    } finally {
+      await pixelMap.release()
     }
   }
 
